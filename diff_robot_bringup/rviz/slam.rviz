@@ -60,7 +60,7 @@ Visualization Manager:
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
-    Fixed Frame: map
+    Fixed Frame: odom
     Frame Rate: 30
   Name: root
   Tools:
@@ -80,7 +80,7 @@ Visualization Manager:
       Name: Current View
       Near Clip Distance: 0.05
       Pitch: 0.8
-      Target Frame: map
+      Target Frame: odom
       Yaw: 0.5
     Class: rviz_default_plugins/Orbit
     Name: Orbit

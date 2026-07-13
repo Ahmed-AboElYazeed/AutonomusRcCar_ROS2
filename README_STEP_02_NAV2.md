@@ -13,7 +13,8 @@
 
 | File | Purpose |
 |------|---------|
-| `diff_robot_bringup/config/nav2_params.yaml` | Full Nav2 configuration for all nodes |
+| `diff_robot_bringup/config/nav2_params.yaml` | Full Nav2 config (saved-map mode with static_layer) |
+| `diff_robot_bringup/config/nav2_slam_params.yaml` | Nav2 config for SLAM mode (no static_layer, live obstacle layer) |
 | `diff_robot_bringup/launch/nav2.launch.py` | Combined launch: Gazebo + robot + SLAM or localization + Nav stack + RViz |
 
 The `nav2_params.yaml` contains config for these Nav2 nodes:
@@ -234,3 +235,31 @@ ros2 topic echo /local_costmap/costmap_raw
 # Reinitialize AMCL pose if localization is wrong
 ros2 service call /reinitialize_global_localization std_srvs/Empty
 ```
+
+---
+
+## Troubleshooting
+
+### Robot doesn't appear in RViz
+
+**Cause**: RViz fixed frame was `map`, which doesn't exist until slam_toolbox or AMCL publishes the `map->odom` transform. The frame takes a few seconds to appear after startup.
+
+**Fixed**: RViz fixed frame changed to `odom` (always available from the Gazebo diff drive plugin). The Map display still works correctly because RViz can transform from `map` to `odom`.
+
+### Global costmap errors — "No map received"
+
+**Cause**: When running in SLAM mode (`slam:=true`), the global_costmap tried to use a `static_layer` that subscribes to `/map`. Before slam_toolbox publishes the first map, this layer times out.
+
+**Fixed**: Two separate params files are now auto-selected by the launch:
+- `slam:=true`  → uses `nav2_slam_params.yaml` (global_costmap uses `obstacle_layer` only, no static_layer)
+- `slam:=false` → uses `nav2_params.yaml` (global_costmap uses `static_layer` from the saved map)
+
+### Map not loaded in localization mode
+
+**Cause**: `map:=` argument was empty, so map_server got `yaml_filename: ""`.
+
+**Fix**: Always provide a valid map path when using `slam:=false`:
+```bash
+ros2 launch diff_robot_bringup nav2.launch.py slam:=false map:=/home/zee/my_map.yaml
+```
+

@@ -5,9 +5,9 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
-from launch_ros.descriptions import ParameterValue
+from launch_ros.descriptions import ParameterFile, ParameterValue
 from nav2_common.launch import RewrittenYaml
 
 
@@ -20,6 +20,7 @@ def generate_launch_description():
     default_world = os.path.join(bringup_share, 'worlds', 'slam_test.world')
     default_rviz = os.path.join(bringup_share, 'rviz', 'slam.rviz')
     nav2_params = os.path.join(bringup_share, 'config', 'nav2_params.yaml')
+    nav2_slam_params = os.path.join(bringup_share, 'config', 'nav2_slam_params.yaml')
     slam_params = os.path.join(bringup_share, 'config', 'slam_toolbox_params.yaml')
 
     use_sim_time = LaunchConfiguration('use_sim_time')
@@ -48,6 +49,7 @@ def generate_launch_description():
     declare_map_arg = DeclareLaunchArgument('map', default_value='',
         description='Full path to map yaml file (used when slam:=false)')
     declare_params_arg = DeclareLaunchArgument('params_file', default_value=nav2_params)
+    declare_slam_params_arg = DeclareLaunchArgument('slam_params_file', default_value=slam_params)
     declare_use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value='true')
     declare_autostart_arg = DeclareLaunchArgument('autostart', default_value='true')
 
@@ -91,7 +93,7 @@ def generate_launch_description():
         executable='async_slam_toolbox_node',
         name='slam_toolbox',
         output='screen',
-        parameters=[slam_params, {'use_sim_time': use_sim_time}],
+        parameters=[LaunchConfiguration('slam_params_file'), {'use_sim_time': use_sim_time}],
         condition=IfCondition(slam))
 
     map_server = Node(
@@ -122,11 +124,25 @@ def generate_launch_description():
         condition=UnlessCondition(slam))
 
     # --- 5. Navigation stack ---
-    configured_params = RewrittenYaml(
-        source_file=LaunchConfiguration('params_file'),
-        root_key='',
-        param_rewrites={'use_sim_time': use_sim_time, 'autostart': autostart},
-        convert_types=True)
+    # Select params file based on slam mode:
+    #   slam:=true  -> nav2_slam_params.yaml (no static_layer, uses live obstacles)
+    #   slam:=false -> nav2_params.yaml      (uses static_layer from saved map)
+    nav2_active_params = PythonExpression([
+        "'", nav2_slam_params, "' if 'true' == '",
+        slam, "' else '", nav2_params, "'"
+    ])
+
+    param_substitutions = {
+        'use_sim_time': use_sim_time,
+        'autostart': autostart}
+
+    configured_params = ParameterFile(
+        RewrittenYaml(
+            source_file=nav2_active_params,
+            root_key='',
+            param_rewrites=param_substitutions,
+            convert_types=True),
+        allow_substs=True)
 
     controller_server = Node(
         package='nav2_controller',
@@ -208,6 +224,7 @@ def generate_launch_description():
         declare_slam_arg,
         declare_map_arg,
         declare_params_arg,
+        declare_slam_params_arg,
         declare_use_sim_time_arg,
         declare_autostart_arg,
         gazebo,
