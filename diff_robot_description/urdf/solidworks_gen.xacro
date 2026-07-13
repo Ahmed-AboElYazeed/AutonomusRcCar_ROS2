@@ -94,12 +94,12 @@
       </geometry>
     </collision>
   </link>
-  <joint name="left_wheel_joint" type="continuous">
+    <joint name="left_wheel_joint" type="continuous">
     <origin xyz="-0.07135 0.10579 -0.0264" rpy="-1.5708 0 0"/>
     <parent link="chassis_link"/>
     <child link="left_wheel_link"/>
     <axis xyz="0 0 1"/>
-    <dynamics damping="0.1" friction="2.0"/>
+    <dynamics damping="0.1" friction="0.1"/>
   </joint>
 
   <!-- ==================== right_wheel_link ==================== -->
@@ -132,13 +132,12 @@
       </geometry>
     </collision>
   </link>
-  <joint name="right_wheel_joint" type="continuous">
+    <joint name="right_wheel_joint" type="continuous">
     <origin xyz="-0.07135 -0.10581 -0.0264" rpy="-1.5708 0 0"/>
     <parent link="chassis_link"/>
     <child link="right_wheel_link"/>
     <axis xyz="0 0 1"/>
-    <!-- FIX: damping was 1.1 here but 0.1 on the left wheel; equalized to 0.1. -->
-    <dynamics damping="0.1" friction="2.0"/>
+    <dynamics damping="0.1" friction="0.1"/>
   </joint>
 
   <!-- ==================== right_caster_link ==================== -->

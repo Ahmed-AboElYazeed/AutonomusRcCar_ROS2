@@ -61,10 +61,19 @@
         <wheel_separation>${wheel_separation}</wheel_separation>
         <wheel_diameter>${wheel_radius * 2}</wheel_diameter>
 
-        <!-- JGA25-370 stall torque ~0.5 N·m. Keep modest to avoid PID instability
-             with the light (42 g) wheels. -->
-        <max_wheel_torque>1.0</max_wheel_torque>
+        <!-- Increased from 1.0 to match the joint friction (2.0 -> reduced to 0.1
+             below) so the PID can overcome static friction and track commanded
+             velocities accurately. -->
+        <max_wheel_torque>5.0</max_wheel_torque>
         <max_wheel_acceleration>20.0</max_wheel_acceleration>
+
+        <!-- PID gains for wheel velocity control. Default P=1.0 was too low to
+             track commanded velocities against joint friction / ground contact. -->
+        <p_gain>50.0</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>0.0</d_gain>
+        <i_min>-2.0</i_min>
+        <i_max>2.0</i_max>
 
         <publish_odom>true</publish_odom>
         <publish_odom_tf>true</publish_odom_tf>
