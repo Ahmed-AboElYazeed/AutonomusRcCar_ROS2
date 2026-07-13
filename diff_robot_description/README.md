@@ -15,7 +15,8 @@ plugins used by both simulation and the real-hardware stack.
 | Wheel radius | `0.0325 m` (JGA25-370 gearbox motor) |
 | Wheel separation | `0.2116 m` |
 | Chassis footprint | `0.28 × 0.17 × 0.142 m` |
-| Sensors | RPLidar A2M8 (2D lidar), IMU |
+| Sensors | RPLidar A2M8 (2D lidar, 400 samples, 0.15-12m), IMU |
+| Lidar scan height | `0.189 m` above ground |
 | Low-level controller | ESP32-S3 (PID on motors, ultrasonic safety) |
 | High-level controller | Raspberry Pi (Ubuntu 24.04, nav2, robot_localization, slam_toolbox) |
 
@@ -91,7 +92,8 @@ Key decisions:
 | IMU | `imu_link` | `libgazebo_ros_imu_sensor.so` | `/sensors/imu/data_raw` | 100 Hz |
 | Lidar | `lidar_link` | `libgazebo_ros_ray_sensor.so` | `/scan` | 10 Hz |
 
-Lidar config mimics the RPLidar A2M8: 360 samples, ±3.14 rad, 0.2–12 m range.
+Lidar config mimics the RPLidar A2M8: 400 samples, ±3.14159 rad, 0.15–12 m range.
+The lidar joint Z was raised from `0.0964` to `0.13` (final scan height ~0.19 m).
 The lidar mesh was modeled with a horizontal spin axis, so the visual is rotated
 `+90°` about X to make the spin axis vertical (Z). The collision is an analytic
 vertical cylinder (no rotation needed).
@@ -110,6 +112,14 @@ so the controller_manager never starts. `gazebo_ros_diff_drive` is simpler and
 provides the same `/cmd_vel`, `/odom`, `/joint_states`, and `odom → base_footprint`
 TF without needing a controller_manager. The real-hardware path keeps
 `ros2_control` so your ESP32 driver can later replace the `GenericSystem` mock.
+
+**Speed-tracking fix**: The default Gazebo diff drive plugin params (`max_wheel_torque: 1.0`,
+P gain: 1.0, I gain: 0.0) were too weak to overcome joint friction (2.0 N·m), causing the
+robot to move at 0.21 m/s when commanded 0.5 m/s. The fix:
+- `max_wheel_torque`: 1.0 → 5.0 N·m
+- P gain: 1.0 → 50.0
+- I gain: 0.0 → 0.1
+- Wheel joint friction: 2.0 → 0.1
 
 ---
 

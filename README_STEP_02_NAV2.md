@@ -5,6 +5,7 @@
 - Configure the Nav2 stack for this robot (planner, controller, costmaps)
 - Run full SLAM + Navigation simultaneously
 - Run Navigation on a previously saved map
+- Auto-set the AMCL initial pose (no RViz clicking required)
 - Tune parameters for RPi5 deployment
 
 ---
@@ -13,8 +14,8 @@
 
 | File | Purpose |
 |------|---------|
-| `diff_robot_bringup/config/nav2_params.yaml` | Full Nav2 config (saved-map mode with static_layer) |
-| `diff_robot_bringup/config/nav2_slam_params.yaml` | Nav2 config for SLAM mode (no static_layer, live obstacle layer) |
+| `diff_robot_bringup/config/nav2_params.yaml` | Full Nav2 config (saved-map mode with `static_layer` for AMCL) |
+| `diff_robot_bringup/config/nav2_slam_params.yaml` | Nav2 config for SLAM mode (no `static_layer`, live `obstacle_layer` only) |
 | `diff_robot_bringup/launch/nav2.launch.py` | Combined launch: Gazebo + robot + SLAM or localization + Nav stack + RViz |
 
 The `nav2_params.yaml` contains config for these Nav2 nodes:
@@ -24,9 +25,9 @@ The `nav2_params.yaml` contains config for these Nav2 nodes:
 - `planner_server` — NavFn / A* global planner
 - `global_costmap` / `local_costmap` — Obstacle inflation layers
 - `map_server` / `map_saver` — Load/save maps
-- `velocity_smoother` — Smooths cmd_vel to prevent jerky motion
+- `velocity_smoother` — Smoothes cmd_vel to prevent jerky motion
 - `behavior_server` — Recovery behaviors (spin, backup, etc.)
-- `waypoint_follower` — Multi-go waypoint navigation
+- `waypoint_follower` — Multi-goal waypoint navigation
 - `smoother_server` — Path smoothing
 
 ---
@@ -69,6 +70,41 @@ Runs: Gazebo → robot → **map_server + AMCL** → Nav stack → RViz
 
 Use this after you've saved a map from Step 1. The robot localizes
 within the known map and navigates normally.
+
+---
+
+## Launch sequence details
+
+When running in localization mode (`slam:=false`), the launch follows this timeline:
+
+| Time | Event |
+|------|-------|
+| t=0s | Gazebo starts, robot spawns, map_server loads the map, AMCL starts |
+| t=1-2s | AMCL subscribes to `/initialpose`, waits for initial pose |
+| t=3s | `auto_initial_pose` fires: publishes `/initialpose` at (0, 0, 0) |
+| t=3s+ | AMCL receives pose, starts publishing `map→odom` TF |
+| t=5s | Nav2 lifecycle manager activates controller, planner, BT navigator, etc. |
+
+### Auto-initial-pose mechanism
+
+AMCL requires an initial pose estimate before it can publish the `map→odom`
+transform. Without it, all Nav2 nodes fail with "map frame doesn't exist" errors.
+
+The launch auto-publishes the initial pose using:
+```python
+TimerAction(period=3.0, actions=[
+    ExecuteProcess(cmd=[
+        'ros2', 'topic', 'pub', '--once', '/initialpose',
+        'geometry_msgs/PoseWithCovarianceStamped',
+        '{header: {frame_id: map}, pose: {pose: {position: {x: 0.0, y: 0.0,
+         z: 0.0}, orientation: {w: 1.0}}, covariance: [0.25, 0.0, ...]}}'
+    ])
+])
+```
+
+**Bug fixed**: The YAML string must be a valid dict (balanced braces) and must
+NOT have outer double-quotes (they'd be passed literally to `ros2` and make the
+YAML a quoted string instead of a dict).
 
 ---
 
@@ -157,6 +193,7 @@ velocity_smoother:
 
 ```bash
 sudo apt install ros-humble-nav2-bringup ros-humble-nav2-* ros-humble-dwb-*
+sudo apt install ros-humble-slam-toolbox ros-humble-robot-localization
 ```
 
 ---
@@ -166,11 +203,13 @@ sudo apt install ros-humble-nav2-bringup ros-humble-nav2-* ros-humble-dwb-*
 ### On development PC (simulation)
 
 ```bash
-# Source workspace
+# Source ROS 2 and workspace
+source /opt/ros/humble/setup.bash
 source ~/ITI_Files/ROS/ROS_Learning/catKin_ws/install/setup.bash
 
 # Build
-colcon build --packages-select diff_robot_description diff_robot_bringup
+cd ~/ITI_Files/ROS/ROS_Learning/catKin_ws
+colcon build --symlink-install --packages-select diff_robot_description diff_robot_bringup
 
 # === Option A: SLAM + Navigation (explore unknown environment) ===
 ros2 launch diff_robot_bringup nav2.launch.py slam:=true
@@ -179,7 +218,7 @@ ros2 launch diff_robot_bringup nav2.launch.py slam:=true
 # First, create a map with slam.launch.py (see Step 1), then:
 ros2 launch diff_robot_bringup nav2.launch.py \
   slam:=false \
-  map:=/home/zee/my_map.yaml
+  map:=/home/zee/ITI_Files/ROS/ROS_Learning/Ros_Project/AutonomusRcCar_ROS2/my_map.yaml
 
 # === Send a navigation goal (in another terminal) ===
 ros2 topic pub /goal_pose geometry_msgs/PoseStamped \
@@ -192,27 +231,28 @@ ros2 topic pub /goal_pose geometry_msgs/PoseStamped \
 ros2 action cancel /navigate_to_pose
 ```
 
-### On Raspberry Pi 5 (later — real robot)
+### On Raspberry Pi 5 (real robot)
 
 ```bash
 # Source workspace
-source /path/to/workspace/install/setup.bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
 ulimit -s unlimited
 
 # Navigation on saved map (no Gazebo, real robot)
+ros2 launch diff_robot_bringup nav2.launch.py \
+  slam:=false \
+  map:=/home/pi/ros2_ws/src/AutonomusRcCar_ROS2/my_map.yaml \
+  use_sim_time:=false
+
+# Or use the standard Nav2 bringup directly:
 ros2 launch nav2_bringup localization_launch.py \
   map:=/home/pi/my_map.yaml \
-  params_file:=/path/to/nav2_params.yaml \
+  params_file:=/home/pi/ros2_ws/install/diff_robot_bringup/share/diff_robot_bringup/config/nav2_params.yaml \
   use_sim_time:=false
 
 ros2 launch nav2_bringup navigation_launch.py \
-  params_file:=/path/to/nav2_params.yaml \
-  use_sim_time:=false
-
-# Or use a combined launch if ported:
-ros2 launch diff_robot_bringup nav2.launch.py \
-  slam:=false \
-  map:=/home/pi/my_map.yaml \
+  params_file:=/home/pi/ros2_ws/install/diff_robot_bringup/share/diff_robot_bringup/config/nav2_params.yaml \
   use_sim_time:=false
 ```
 
@@ -234,6 +274,10 @@ ros2 topic echo /local_costmap/costmap_raw
 
 # Reinitialize AMCL pose if localization is wrong
 ros2 service call /reinitialize_global_localization std_srvs/Empty
+
+# Force-publish initial pose manually (if auto-setup fails)
+ros2 topic pub --once /initialpose geometry_msgs/PoseWithCovarianceStamped \
+  '{header: {frame_id: map}, pose: {pose: {position: {x: 0.0, y: 0.0, z: 0.0}, orientation: {w: 1.0}}, covariance: [0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}'
 ```
 
 ---
@@ -242,24 +286,57 @@ ros2 service call /reinitialize_global_localization std_srvs/Empty
 
 ### Robot doesn't appear in RViz
 
-**Cause**: RViz fixed frame was `map`, which doesn't exist until slam_toolbox or AMCL publishes the `map->odom` transform. The frame takes a few seconds to appear after startup.
+**Cause**: RViz fixed frame was `map`, which doesn't exist until slam_toolbox or AMCL publishes the `map→odom` transform. The frame takes a few seconds to appear after startup.
 
-**Fixed**: RViz fixed frame changed to `odom` (always available from the Gazebo diff drive plugin). The Map display still works correctly because RViz can transform from `map` to `odom`.
+**Fixed**: RViz fixed frame changed to `odom` (always available from the Gazebo diff drive plugin). The Map display still works because RViz transforms from `map` to `odom`.
 
 ### Global costmap errors — "No map received"
 
 **Cause**: When running in SLAM mode (`slam:=true`), the global_costmap tried to use a `static_layer` that subscribes to `/map`. Before slam_toolbox publishes the first map, this layer times out.
 
-**Fixed**: Two separate params files are now auto-selected by the launch:
-- `slam:=true`  → uses `nav2_slam_params.yaml` (global_costmap uses `obstacle_layer` only, no static_layer)
+**Fixed**: Two separate params files are auto-selected by the launch:
+- `slam:=true`  → uses `nav2_slam_params.yaml` (global_costmap uses `obstacle_layer` only, no `static_layer`)
 - `slam:=false` → uses `nav2_params.yaml` (global_costmap uses `static_layer` from the saved map)
+
+### AMCL never publishes map→odom transform
+
+**Cause**: AMCL needs an initial pose estimate. Without it, it logs:
+```
+[amcl]: AMCL cannot publish a pose or update the transform.
+Please set the initial pose...
+```
+
+**Fix**: The launch auto-publishes `/initialpose` after 3s via `TimerAction`.
+If it still fails, check:
+1. The `ros2 topic pub` YAML has balanced braces (6 `{`, 6 `}`)
+2. The YAML is NOT wrapped in double quotes (they become literal in `ExecuteProcess`)
+3. AMCL is running: `ros2 node list | grep amcl`
+4. Force-publish manually (see command above)
+
+### RViz "2D Pose Estimate" button doesn't work
+
+**Cause**: The RViz tool class was `rviz_common/SetInitialPose` which doesn't exist in Humble.
+
+**Fix**: Changed to `rviz_default_plugins/SetInitialPose` in `slam.rviz`.
 
 ### Map not loaded in localization mode
 
 **Cause**: `map:=` argument was empty, so map_server got `yaml_filename: ""`.
 
-**Fix**: Always provide a valid map path when using `slam:=false`:
+**Fix**: Always provide a valid map path:
 ```bash
-ros2 launch diff_robot_bringup nav2.launch.py slam:=false map:=/home/zee/my_map.yaml
+ros2 launch diff_robot_bringup nav2.launch.py slam:=false map:=/path/to/my_map.yaml
 ```
 
+### `map` frame timeout after 5s
+
+**Cause**: Nav2 lifecycle nodes demand the `map→odom` transform immediately on activation. If AMCL hasn't published it yet, the costmaps throw:
+```
+[planner_server]: Could not get initial pose transform for costmap,
+  received timeout 5.0s. Map is invalid!
+```
+
+**Fix**: A 5s `TimerAction` delays Nav2 activation so AMCL has time to receive the initial pose and publish `map→odom`. If the timeout still fires, increase the delay:
+```python
+delayed_nav = TimerAction(period=7.0, actions=[lifecycle_manager_nav])
+```

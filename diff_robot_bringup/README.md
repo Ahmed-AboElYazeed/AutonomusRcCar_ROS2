@@ -1,46 +1,40 @@
 # diff_robot_bringup — Commands & Usage
 
-Launch files, controller configs, EKF config, Gazebo worlds and RViz config for
-the `diff_robot` project. This README is a copy-paste cheat-sheet.
+Launch files, controller configs, SLAM config, Nav2 params, Gazebo worlds and
+RViz config for the `diff_robot` project. This README is a copy-paste cheat-sheet.
 
 ---
 
 ## 0. Prerequisites (one-time)
 
-### Install ROS 2 packages
+### Install ROS 2 system packages
 ```bash
 sudo apt install -y \
-  ros-humble-ros2-control \
-  ros-humble-ros2-controllers \
-  ros-humble-gazebo-ros2-control \
-  ros-humble-robot-localization \
-  ros-humble-xacro \
-  ros-humble-joint-state-publisher \
-  ros-humble-joint-state-publisher-gui \
-  ros-humble-gazebo-ros-pkgs \
-  ros-humble-controller-manager \
-  ros-humble-diff-drive-controller \
-  ros-humble-joint-state-broadcaster \
-  ros-humble-teleop-twist-keyboard
+  ros-humble-ros2-control ros-humble-ros2-controllers \
+  ros-humble-gazebo-ros2-control ros-humble-robot-localization \
+  ros-humble-xacro ros-humble-joint-state-publisher \
+  ros-humble-joint-state-publisher-gui ros-humble-gazebo-ros-pkgs \
+  ros-humble-controller-manager ros-humble-diff-drive-controller \
+  ros-humble-joint-state-broadcaster ros-humble-teleop-twist-keyboard \
+  ros-humble-slam-toolbox ros-humble-nav2-bringup \
+  ros-humble-nav2-* ros-humble-dwb-*
 ```
 
 ### Build the two packages
-Your `.bashrc` already sources `catKin_ws/install/setup.bash`, so symlink the
-two packages into that workspace and build:
+Your `.bashrc` should already source the workspace. If not:
 ```bash
-ln -sfn ~/ITI_Files/ROS/ROS_Learning/Ros_Project/diff_robot_description  ~/ITI_Files/ROS/ROS_Learning/catKin_ws/src/diff_robot_description
-ln -sfn ~/ITI_Files/ROS/ROS_Learning/Ros_Project/diff_robot_bringup     ~/ITI_Files/ROS/ROS_Learning/catKin_ws/src/diff_robot_bringup
+echo "source ~/ITI_Files/ROS/ROS_Learning/catKin_ws/install/setup.bash" >> ~/.bashrc
+source ~/.bashrc
+```
 
+Build:
+```bash
 cd ~/ITI_Files/ROS/ROS_Learning/catKin_ws
 colcon build --symlink-install --packages-select diff_robot_description diff_robot_bringup
 ```
+
 `--symlink-install` means edits to xacro/launch/config files are picked up
 without rebuilding (only Python structural changes need a rebuild).
-
-Open a **new terminal** (or re-source) after building so the workspace updates:
-```bash
-source ~/ITI_Files/ROS/ROS_Learning/catKin_ws/install/setup.bash
-```
 
 ---
 
@@ -61,20 +55,18 @@ pkill -f spawn_entity
 pkill -f joint_state_pub
 
 # Restart the ROS 2 daemon (fixes stale xmlrpc errors)
-ros2 daemon stop
-sleep 2
-ros2 daemon start
+ros2 daemon stop && sleep 2 && ros2 daemon start
 ```
 
 ---
 
 ## 2. URDF / RViz check (no simulation)
 
-Verify the model parses, publishes TF and looks right in RViz — no Gazebo
-needed:
+Verify the model parses, publishes TF and looks right in RViz — no Gazebo needed:
 ```bash
 ros2 launch diff_robot_bringup rsp.launch.py sim_mode:=false
 ```
+
 This starts:
 - `robot_state_publisher` (publishes `/robot_description` + the static TF tree)
 - `joint_state_publisher_gui` (a small window with wheel sliders)
@@ -85,26 +77,21 @@ Drag the wheel sliders to confirm the joints spin. Close with `Ctrl+C`.
 ### Arguments
 | Arg | Default | Purpose |
 |-----|---------|---------|
-| `sim_mode` | `false` | `true`=Gazebo plugins in the URDF, `false`=ros2_control mock |
+| `sim_mode` | `false` | `true`=Gazebo plugins, `false`=ros2_control mock |
 | `use_rviz` | `true` | Set `false` to skip RViz |
 | `model` | `…/robot.xacro` | Path to the xacro file |
 
 ---
 
-## 3. Gazebo simulation + keyboard control (main usage)
+## 3. Gazebo simulation + keyboard control
 
-### 3a. One-command launch (auto-opens teleop window)
+### One-command launch
 ```bash
 ros2 launch diff_robot_bringup gazebo.launch.py
 ```
-This starts:
-- Gazebo Classic (gzserver + gzclient) with the test world
-- `robot_state_publisher`
-- `spawn_entity.py` (spawns the robot in Gazebo)
-- RViz
-- **Keyboard teleop** in a new Gnome Terminal window
+This starts: Gazebo → robot spawn → RViz → keyboard teleop (new terminal).
 
-### 3b. Two-terminal approach (if the auto-window fails)
+### Two-terminal approach (if the auto-window fails)
 ```bash
 # Terminal 1 — sim (no teleop window)
 ros2 launch diff_robot_bringup gazebo.launch.py use_teleop:=false
@@ -117,16 +104,61 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 | Arg | Default | Purpose |
 |-----|---------|---------|
 | `use_rviz` | `true` | Set `false` to skip RViz |
-| `use_teleop` | `true` | Set `false` to skip the keyboard teleop window |
-| `use_ekf` | `false` | Set `true` to run `robot_localization` EKF (see §5) |
+| `use_teleop` | `true` | Set `false` to skip keyboard teleop |
+| `use_ekf` | `false` | Set `true` to run `robot_localization` EKF |
 | `world` | `…/empty.world` | Gazebo world file |
 | `model` | `…/robot.xacro` | Path to the xacro file |
 
 ---
 
-## 4. Keyboard controls (teleop_twist_keyboard)
+## 4. SLAM Mapping (Step 1)
 
-The teleop node must have keyboard focus (click the teleop terminal window).
+```bash
+ros2 launch diff_robot_bringup slam.launch.py
+```
+
+This starts: Gazebo → robot spawn → **slam_toolbox (async)** → RViz → teleop.
+
+Drive the robot around the entire area until the map is complete.
+
+### Save the map (in another terminal)
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/ITI_Files/ROS/ROS_Learning/Ros_Project/AutonomusRcCar_ROS2/my_map
+```
+
+---
+
+## 5. Nav2 Navigation (Step 2)
+
+### Option A: SLAM + Navigation (exploration)
+```bash
+ros2 launch diff_robot_bringup nav2.launch.py slam:=true
+```
+
+Builds a live map while navigating to goals.
+
+### Option B: Navigation on a saved map
+```bash
+ros2 launch diff_robot_bringup nav2.launch.py \
+  slam:=false \
+  map:=/home/zee/ITI_Files/ROS/ROS_Learning/Ros_Project/AutonomusRcCar_ROS2/my_map.yaml
+```
+
+Loads the saved map and localizes with AMCL.
+
+### Send a navigation goal
+```bash
+# Via topic (in another terminal)
+ros2 topic pub /goal_pose geometry_msgs/PoseStamped \
+  "{header: {frame_id: 'map'}, pose: {position: {x: 2.0, y: 1.0, z: 0.0}, orientation: {w: 1.0}}}" \
+  --once
+
+# Or click "2D Nav Goal" in RViz
+```
+
+---
+
+## 6. Keyboard controls (teleop_twist_keyboard)
 
 | Key | Action |
 |-----|--------|
@@ -135,136 +167,112 @@ The teleop node must have keyboard focus (click the teleop terminal window).
 | `j` | Turn left |
 | `l` | Turn right |
 | `k` | Stop |
-| `u` | Forward + left (curve) |
-| `o` | Forward + right (curve) |
-| `m` | Backward + left (curve) |
-| `.` | Backward + right (curve) |
-| `q` | Increase max speed |
-| `z` | Decrease max speed |
+| `u` | Forward + left |
+| `o` | Forward + right |
+| `m` | Backward + left |
+| `.` | Backward + right |
+| `q` / `z` | Increase / decrease max speed |
 | `1`–`9` | Speed presets |
-
-### Manually publish a velocity (no keyboard)
-```bash
-# Drive forward at 0.15 m/s for 3 seconds
-ros2 topic pub /cmd_vel geometry_msgs/Twist \
-  '{linear: {x: 0.15}, angular: {z: 0.0}}' --rate 10
-
-# Stop
-ros2 topic pub /cmd_vel geometry_msgs/Twist \
-  '{linear: {x: 0.0}, angular: {z: 0.0}}' --once
-```
 
 ---
 
-## 5. Verifying the simulation works
+## 7. Verifying the simulation works
 
 After launching Gazebo, in a **second terminal**:
 
-### Check the robot spawned and plugins loaded
+### Topics should include
 ```bash
 ros2 topic list
-# Should include: /cmd_vel  /odom  /joint_states  /scan  /sensors/imu/data_raw  /tf  /tf_static
+# /cmd_vel  /odom  /joint_states  /scan  /sensors/imu/data_raw  /tf  /tf_static
 ```
 
-### Verify /cmd_vel has a subscriber (diff_drive is listening)
+### Verify diff_drive is listening
 ```bash
 ros2 topic info /cmd_vel
-# Type: geometry_msgs/msg/Twist
-# Publisher count: 0
-# Subscription count: 1      ← this is the diff_drive plugin
+# Subscription count: 1    (the diff_drive plugin)
 ```
 
-### Verify /odom is being published
+### Check odometry publishes
 ```bash
-ros2 topic info /odom
-# Publisher count: 1
-
 ros2 topic echo /odom --once
-# Should show a nav_msgs/Odometry message
 ```
 
-### Verify the TF tree (odom → base_footprint → base_link → …)
+### Verify TF tree
 ```bash
 ros2 run tf2_ros tf2_echo odom base_footprint
-ros2 run tf2_tools view_frames     # generates frames_*.pdf
+ros2 run tf2_tools view_frames
 ```
 
-### Check odometry updates when you drive
+### Verify SLAM is mapping
 ```bash
-ros2 topic echo /odom   # keep running, then press 'i' in the teleop window
-# The pose.x should increase when moving forward
+ros2 topic echo /map --once | head -5
+# Should show map metadata (resolution, width, height, origin)
+```
+
+### Verify Nav2 is working
+```bash
+# Check lifecycle state (should be "active" after ~5s)
+ros2 lifecycle list /controller_server
+
+# Check AMCL pose (localization mode)
+ros2 topic echo /amcl_pose --once
 ```
 
 ---
 
-## 6. EKF / robot_localization (optional)
+## 8. EKF / robot_localization (optional)
 
-The EKF fuses `/odom` + `/sensors/imu/data_raw` and publishes a filtered
-`odom → base_footprint` TF. It is **disabled by default** because
-`robot_localization` has a broken `libdiagnostic_updater.so` on this system.
+Fuses `/odom` + `/sensors/imu/data_raw`, publishes `/odometry/filtered`.
+Disabled by default (broken `libdiagnostic_updater.so` on this system):
 
-### Fix the missing library first
 ```bash
 sudo apt install --reinstall ros-humble-robot-localization ros-humble-diagnostic-updater
-```
-
-### Launch with EKF
-```bash
 ros2 launch diff_robot_bringup gazebo.launch.py use_ekf:=true
 ```
 
-### Verify
-```bash
-ros2 topic echo /odometry/filtered --once
-ros2 run tf2_ros tf2_echo odom base_footprint   # should be published by EKF now
-```
-
 ---
 
-## 7. Inspecting / debugging controllers
-
-The Gazebo sim uses `gazebo_ros_diff_drive` (a Gazebo plugin), **not**
-`ros2_control`, so there is no `controller_manager`. These commands are only
-relevant when `sim_mode:=false` (real/mock `ros2_control`):
-
-```bash
-ros2 control list_controllers
-ros2 control list_hardware_interfaces
-ros2 control load_controller --set-state active diff_drive_controller
-ros2 control load_controller --set-state active joint_state_broadcaster
-```
-
----
-
-## 8. Package layout
+## 9. Package layout
 
 ```
 diff_robot_bringup/
 ├── config/
-│   ├── my_controllers.yaml          # diff_drive_controller + joint_state_broadcaster
-│   ├── gaz_ros2_ctl_use_sim.yaml    # use_sim_time for controller_manager
-│   └── ekf.yaml                     # robot_localization EKF config
+│   ├── my_controllers.yaml                   # ros2_control: diff_drive + joint_state_broadcaster
+│   ├── gaz_ros2_ctl_use_sim.yaml             # use_sim_time for controller_manager
+│   ├── ekf.yaml                              # robot_localization EKF config
+│   ├── slam_toolbox_params.yaml              # SLAM toolbox (mapping mode)
+│   ├── slam_toolbox_localization_params.yaml # SLAM toolbox (localization mode)
+│   ├── nav2_params.yaml                      # Nav2 (saved-map mode, static_layer + AMCL)
+│   └── nav2_slam_params.yaml                 # Nav2 (SLAM mode, obstacle_layer only)
 ├── launch/
-│   ├── rsp.launch.py                # URDF/RViz check (no sim)
-│   └── gazebo.launch.py            # Full Gazebo sim + teleop + RViz
+│   ├── rsp.launch.py          # URDF/RViz check (no sim)
+│   ├── gazebo.launch.py       # Gazebo + robot + RViz + teleop
+│   ├── slam.launch.py         # Gazebo + robot + SLAM + RViz + teleop
+│   └── nav2.launch.py         # Gazebo + robot + SLAM or AMCL + Nav stack + RViz
 ├── rviz/
-│   └── diff_robot.rviz              # RViz config (RobotModel, TF, LaserScan, Odometry)
+│   ├── diff_robot.rviz        # Basic: RobotModel, TF, LaserScan, Odometry
+│   └── slam.rviz              # SLAM/Nav2: +Map, fixed frame=odom
 ├── worlds/
-│   └── empty.world                  # Gazebo world with ground + 2 obstacles
+│   ├── empty.world            # Ground + 2 obstacles
+│   └── slam_test.world        # 12×8m room with walls, pillars, obstacles
 ├── package.xml
 └── CMakeLists.txt
 ```
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| `Package 'diff_robot_bringup' not found` | Build the packages (§0), then open a **new terminal** or `source …/install/setup.bash` |
-| `!rclpy.ok()` / `xmlrpc.client.Fault` | Stale daemon: `ros2 daemon stop && ros2 daemon start` |
-| Robot doesn't move | Wait 10-15s for Gazebo to fully spawn, then check `ros2 topic info /cmd_vel` has 1 subscriber |
-| Robot moves backward | Wheel axis was fixed to `0 0 1` — if you reverted it, change back |
-| `libdiagnostic_updater.so: cannot open shared object file` | `sudo apt install --reinstall ros-humble-robot-localization ros-humble-diagnostic-updater` (EKF only) |
-| Gazebo world `Error reading end tag` | World file has invalid XML — check for `--` inside comments or unclosed tags |
-| ` Couldn't parse parameter override rule: '--param robot_description'` | Known `gazebo_ros2_control` bug — the sim now uses `gazebo_ros_diff_drive` instead |
+| `Package 'diff_robot_bringup' not found` | Build, then open a **new terminal** or `source …/install/setup.bash` |
+| `!rclpy.ok()` / `xmlrpc.client.Fault` | Stale daemon: `ros2 daemon stop && sleep 2 && ros2 daemon start` |
+| Robot doesn't move | Wait 10-15s for Gazebo to spawn, check `ros2 topic info /cmd_vel` |
+| Robot moves backward | Wheel axis was fixed to `0 0 1` — if reverted, change back |
+| `libdiagnostic_updater.so` error | `sudo apt install --reinstall ros-humble-robot-localization ros-humble-diagnostic-updater` |
+| `Couldn't parse parameter override rule` | Known `gazebo_ros2_control` bug — sim uses `gazebo_ros_diff_drive` |
+| `[amcl] Cannot publish a pose` | AMCL needs initial pose — check `auto_initial_pose` fired |
+| `[planner_server] Map is invalid!` | Nav2 activated before map→odom exists — increase TimerAction delay |
+| Robot speed is ~40% of commanded | PID/torque too low — increase `max_wheel_torque` and `p_gain` |
+| Gazebo world `Error reading end tag` | World XML has issues — check for `--` inside comments |
+| `map` frame never appears (localization) | YAML brace mismatch in auto_initial_pose — verify 6× `{` 6× `}` |
