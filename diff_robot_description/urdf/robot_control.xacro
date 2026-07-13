@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ==================== Robot physical constants ==================== -->
+  <!-- Verified against the URDF joint geometry:
+       wheel_separation = 0.10579 - (-0.10581) = 0.2116 m
+       wheel_radius     = JGA25-370 wheel = 0.0325 m -->
+  <xacro:property name="wheel_separation" value="0.2116"/>
+  <xacro:property name="wheel_radius" value="0.0325"/>
+  <xacro:property name="max_wheel_velocity" value="10.0"/>
+
+  <!-- ==================== Real hardware / mock (sim_mode:=false) ==================== -->
+  <!-- ESP32 is the real low-level controller (PID on motors). This mock hardware
+       interface lets you test the high-level stack on the Pi without Gazebo. -->
+  <xacro:unless value="$(arg sim_mode)">
+    <ros2_control name="RealRobot" type="system">
+      <hardware>
+        <plugin>mock_components/GenericSystem</plugin>
+        <param name="calculate_dynamics">true</param>
+        <param name="disable_commands">false</param>
+      </hardware>
+      <joint name="left_wheel_joint">
+        <command_interface name="velocity">
+          <param name="min">-${max_wheel_velocity}</param>
+          <param name="max">${max_wheel_velocity}</param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <joint name="right_wheel_joint">
+        <command_interface name="velocity">
+          <param name="min">-${max_wheel_velocity}</param>
+          <param name="max">${max_wheel_velocity}</param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+    </ros2_control>
+  </xacro:unless>
+
+  <!-- ==================== Gazebo simulation (sim_mode:=true) ==================== -->
+  <!-- Uses gazebo_ros_diff_drive + gazebo_ros_joint_state_publisher instead of
+       gazebo_ros2_control, which has a known bug in Humble where it can't parse
+       the multi-line URDF XML passed as a parameter. These plugins provide
+       the same /cmd_vel, /odom, /joint_states, and odom to base_footprint TF. -->
+  <xacro:if value="$(arg sim_mode)">
+
+    <!-- Differential drive: subscribes to /cmd_vel, publishes /odom + odom->base_footprint TF -->
+    <gazebo>
+      <plugin name="diff_drive_controller" filename="libgazebo_ros_diff_drive.so">
+        <ros>
+          <namespace>/</namespace>
+          <remapping>~/cmd_vel:=cmd_vel</remapping>
+          <remapping>~/odom:=odom</remapping>
+        </ros>
+        <update_rate>100</update_rate>
+
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+
+        <wheel_separation>${wheel_separation}</wheel_separation>
+        <wheel_diameter>${wheel_radius * 2}</wheel_diameter>
+
+        <!-- JGA25-370 stall torque ~0.5 N·m. Keep modest to avoid PID instability
+             with the light (42 g) wheels. -->
+        <max_wheel_torque>1.0</max_wheel_torque>
+        <max_wheel_acceleration>20.0</max_wheel_acceleration>
+
+        <publish_odom>true</publish_odom>
+        <publish_odom_tf>true</publish_odom_tf>
+        <publish_wheel_tf>false</publish_wheel_tf>
+
+        <!-- 0 = world pose (ground truth), 1 = wheel encoders (realistic).
+             Encoder-based matches what a real robot reports. -->
+        <odometry_source>1</odometry_source>
+
+        <odometry_frame>odom</odometry_frame>
+        <robot_base_frame>base_footprint</robot_base_frame>
+      </plugin>
+    </gazebo>
+
+    <!-- Joint states: publishes /joint_states for the wheel joints -->
+    <gazebo>
+      <plugin name="joint_state_publisher" filename="libgazebo_ros_joint_state_publisher.so">
+        <ros>
+          <namespace>/</namespace>
+          <remapping>~/joint_states:=joint_states</remapping>
+        </ros>
+        <update_rate>30</update_rate>
+        <joint_name>left_wheel_joint</joint_name>
+        <joint_name>right_wheel_joint</joint_name>
+      </plugin>
+    </gazebo>
+
+  </xacro:if>
+
+</robot>

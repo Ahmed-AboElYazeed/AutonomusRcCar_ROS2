@@ -1,0 +1,256 @@
+<?xml version="1.0"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com)
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter
+
+     Edits:
+       - Added base_footprint as the root link (ground projection) for nav2 / robot_localization.
+       - Collision geometry replaced with analytic primitives (chassis=box, wheels=cylinder, casters=sphere)
+         to avoid loading the 11 MB / 227k-triangle base_link STL as collision.
+       - Fixed right_wheel damping (was 1.1, now 0.1) to match the left wheel.
+       - Removed meaningless <axis> on fixed caster joints.
+       - Named all materials (empty names break Gazebo).
+       - Added Gazebo friction: high mu on driven wheels, near-zero on passive casters.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ==================== base_footprint (root, on ground plane) ==================== -->
+  <!-- Ground is at chassis z = -0.0589  (wheel center z=-0.0264 - wheel radius 0.0325). -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.0589" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ==================== base_link (dummy nav frame) ==================== -->
+  <link name="base_link"/>
+
+  <joint name="base_link_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ==================== chassis_link (SolidWorks geometry) ==================== -->
+  <link name="chassis_link">
+    <inertial>
+      <origin xyz="-0.00532200345472322 -2.89727839073439E-05 0.0205340312252205" rpy="0 0 0"/>
+      <mass value="0.587519581152304"/>
+      <inertia
+        ixx="0.000985881224021901"
+        ixy="6.35861994897702E-06"
+        ixz="1.18299056373326E-09"
+        iyy="0.00332617399533149"
+        iyz="4.68410909656308E-12"
+        izz="0.00429896157620389"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find diff_robot_description)/meshes/base_link.STL"/>
+      </geometry>
+      <material name="chassis_material">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
+      </material>
+    </visual>
+    <!-- Collision: bounding box of the chassis mesh (0.28 x 0.17 x 0.142). -->
+    <collision>
+      <origin xyz="-0.0014 0 0.0315" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.28 0.17 0.142"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ==================== left_wheel_link ==================== -->
+  <link name="left_wheel_link">
+    <inertial>
+      <origin xyz="0.000226950266131398 -0.000822663546008351 -0.0141167375775528" rpy="0 0 0"/>
+      <mass value="0.0419260450490871"/>
+      <inertia
+        ixx="1.83755962185369E-05"
+        ixy="-8.74106100452391E-09"
+        ixz="1.04296609518235E-10"
+        iyy="1.84059038445016E-05"
+        iyz="-4.18293401143653E-10"
+        izz="3.09191345916328E-05"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find diff_robot_description)/meshes/left_wheel_link.STL"/>
+      </geometry>
+      <material name="wheel_material">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
+      </material>
+    </visual>
+    <!-- Collision: cylinder radius 0.0325, length 0.0298, centered at wheel-frame z=-0.0149. -->
+    <collision>
+      <origin xyz="0 0 -0.0149" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.0325" length="0.0298"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <origin xyz="-0.07135 0.10579 -0.0264" rpy="-1.5708 0 0"/>
+    <parent link="chassis_link"/>
+    <child link="left_wheel_link"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.1" friction="2.0"/>
+  </joint>
+
+  <!-- ==================== right_wheel_link ==================== -->
+  <link name="right_wheel_link">
+    <inertial>
+      <origin xyz="5.80252005439874E-05 0.000851419291212574 0.0141167375775615" rpy="0 0 0"/>
+      <mass value="0.0419260450490687"/>
+      <inertia
+        ixx="1.83733836962044E-05"
+        ixy="2.11059076155946E-09"
+        ixz="-1.86283567509692E-11"
+        iyy="1.84081163668218E-05"
+        iyz="-4.30697245532457E-10"
+        izz="3.09191345916282E-05"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find diff_robot_description)/meshes/right_wheel_link.STL"/>
+      </geometry>
+      <material name="wheel_material">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
+      </material>
+    </visual>
+    <!-- Collision: cylinder radius 0.0325, length 0.0298, centered at wheel-frame z=0.0149. -->
+    <collision>
+      <origin xyz="0 0 0.0149" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.0325" length="0.0298"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_wheel_joint" type="continuous">
+    <origin xyz="-0.07135 -0.10581 -0.0264" rpy="-1.5708 0 0"/>
+    <parent link="chassis_link"/>
+    <child link="right_wheel_link"/>
+    <axis xyz="0 0 1"/>
+    <!-- FIX: damping was 1.1 here but 0.1 on the left wheel; equalized to 0.1. -->
+    <dynamics damping="0.1" friction="2.0"/>
+  </joint>
+
+  <!-- ==================== right_caster_link ==================== -->
+  <link name="right_caster_link">
+    <inertial>
+      <origin xyz="0.00268816148973561 -0.00203536418614769 0.00191349352759729" rpy="0 0 0"/>
+      <mass value="0.0332686534414054"/>
+      <inertia
+        ixx="3.95101603832686E-06"
+        ixy="8.38120688817775E-08"
+        ixz="1.70812071112867E-08"
+        iyy="3.31627423081446E-06"
+        iyz="-1.11469659665923E-08"
+        izz="5.95635417481321E-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find diff_robot_description)/meshes/right_caster_link.STL"/>
+      </geometry>
+      <material name="caster_material">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
+      </material>
+    </visual>
+    <!-- Collision: sphere r=0.020 at the caster ball (bottom touches the ground plane). -->
+    <collision>
+      <origin xyz="0.004 0 -0.0139" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.020"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_caster_joint" type="fixed">
+    <origin xyz="0.08865 -0.044508 -0.025" rpy="0 0 0"/>
+    <parent link="chassis_link"/>
+    <child link="right_caster_link"/>
+  </joint>
+
+  <!-- ==================== left_caster_link ==================== -->
+  <link name="left_caster_link">
+    <inertial>
+      <origin xyz="0.00268816148974094 -0.00147315327391973 0.00191349352759895" rpy="0 0 0"/>
+      <mass value="0.0332686534414053"/>
+      <inertia
+        ixx="3.95101603832685E-06"
+        ixy="8.38120688817571E-08"
+        ixz="1.70812071113248E-08"
+        iyy="3.31627423081444E-06"
+        iyz="-1.11469659666131E-08"
+        izz="5.95635417481318E-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find diff_robot_description)/meshes/left_caster_link.STL"/>
+      </geometry>
+      <material name="caster_material">
+        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
+      </material>
+    </visual>
+    <!-- Collision: sphere r=0.020 at the caster ball (bottom touches the ground plane). -->
+    <collision>
+      <origin xyz="0.004 0 -0.0139" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.020"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_caster_joint" type="fixed">
+    <origin xyz="0.08865 0.044508 -0.025" rpy="0 0 0"/>
+    <parent link="chassis_link"/>
+    <child link="left_caster_link"/>
+  </joint>
+
+  <!-- ==================== Gazebo friction / material ==================== -->
+  <!-- Driven wheels: high friction for traction. -->
+  <gazebo reference="left_wheel_link">
+    <mu1>100000000000000.0</mu1>
+    <mu2>100000000000000.0</mu2>
+    <kp>1000000000</kp>
+    <kd>1000000000</kd>
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
+
+  <gazebo reference="right_wheel_link">
+    <mu1>100000000000000.0</mu1>
+    <mu2>100000000000000.0</mu2>
+    <kp>1000000000</kp>
+    <kd>1000000000</kd>
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
+
+  <!-- Passive casters: near-zero friction so they slide instead of fighting
+       differential steering (casters are rigidly attached, no swivel joint). -->
+  <gazebo reference="left_caster_link">
+    <mu1>0.001</mu1>
+    <mu2>0.001</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <material>Gazebo/Silver</material>
+  </gazebo>
+
+  <gazebo reference="right_caster_link">
+    <mu1>0.001</mu1>
+    <mu2>0.001</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <material>Gazebo/Silver</material>
+  </gazebo>
+
+  <gazebo reference="chassis_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+
+</robot>
