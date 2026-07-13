@@ -2,7 +2,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PythonExpression
@@ -208,6 +208,13 @@ def generate_launch_description():
         parameters=[{'use_sim_time': use_sim_time, 'autostart': autostart,
                       'node_names': lifecycle_nodes}])
 
+    # Delay Nav2 lifecycle activation so slam_toolbox / AMCL can publish
+    # the map frame first. Without this delay the costmaps immediately
+    # demand the map->odom transform which doesn't exist yet.
+    delayed_nav = TimerAction(
+        period=5.0,
+        actions=[lifecycle_manager_nav])
+
     # --- 6. RViz ---
     rviz = Node(
         package='rviz2',
@@ -241,6 +248,6 @@ def generate_launch_description():
         bt_navigator,
         waypoint_follower,
         velocity_smoother,
-        lifecycle_manager_nav,
+        delayed_nav,
         rviz,
     ])
