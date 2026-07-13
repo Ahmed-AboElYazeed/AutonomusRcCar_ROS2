@@ -2,7 +2,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PythonExpression
@@ -123,6 +123,30 @@ def generate_launch_description():
                       'node_names': ['map_server', 'amcl']}],
         condition=UnlessCondition(slam))
 
+    # Auto-set initial pose for AMCL so the map->odom transform appears
+    # without requiring the user to click "2D Pose Estimate" in RViz.
+    # The robot spawns at (0, 0) in Gazebo, so we set initial pose there.
+    auto_initial_pose = TimerAction(
+        period=3.0,
+        actions=[
+            ExecuteProcess(
+                cmd=[
+                    'ros2', 'topic', 'pub', '--once', '/initialpose',
+                    'geometry_msgs/PoseWithCovarianceStamped',
+                    '{header: {frame_id: \"map\"}, '
+                    'pose: {pose: {position: {x: 0.0, y: 0.0, z: 0.0}, '
+                    'orientation: {w: 1.0}}, '
+                    'covariance: [0.25, 0.0, 0.0, 0.0, 0.0, 0.0, '
+                    '0.0, 0.25, 0.0, 0.0, 0.0, 0.0, '
+                    '0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '
+                    '0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '
+                    '0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '
+                    '0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}}'
+                ],
+                shell=True),
+        ],
+        condition=UnlessCondition(slam))
+
     # --- 5. Navigation stack ---
     # Select params file based on slam mode:
     #   slam:=true  -> nav2_slam_params.yaml (no static_layer, uses live obstacles)
@@ -241,6 +265,7 @@ def generate_launch_description():
         map_server,
         amcl,
         lifecycle_manager_slam,
+        auto_initial_pose,
         controller_server,
         smoother_server,
         planner_server,
