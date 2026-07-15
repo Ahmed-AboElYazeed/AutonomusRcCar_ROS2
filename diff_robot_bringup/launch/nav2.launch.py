@@ -52,6 +52,8 @@ def generate_launch_description():
     declare_slam_params_arg = DeclareLaunchArgument('slam_params_file', default_value=slam_params)
     declare_use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value='true')
     declare_autostart_arg = DeclareLaunchArgument('autostart', default_value='true')
+    declare_teleop_arg = DeclareLaunchArgument('use_teleop', default_value='true',
+        description='Launch keyboard teleop in a gnome-terminal window')
 
     # --- robot_description from xacro ---
     robot_description = {
@@ -230,7 +232,16 @@ def generate_launch_description():
         period=5.0,
         actions=[lifecycle_manager_nav])
 
-    # --- 6. RViz ---
+    # --- 6. Keyboard teleop ---
+    teleop = Node(
+        package='teleop_twist_keyboard',
+        executable='teleop_twist_keyboard',
+        name='teleop_twist_keyboard',
+        output='screen',
+        prefix='gnome-terminal --title="Teleop" --wait -- ',
+        condition=IfCondition(LaunchConfiguration('use_teleop')))
+
+    # --- 7. RViz ---
     rviz = Node(
         package='rviz2',
         executable='rviz2',
@@ -238,6 +249,7 @@ def generate_launch_description():
         output='screen',
         arguments=['-d', default_rviz],
         condition=IfCondition(LaunchConfiguration('use_rviz')))
+
 
     return LaunchDescription([
         declare_model_arg,
@@ -249,6 +261,7 @@ def generate_launch_description():
         declare_slam_params_arg,
         declare_use_sim_time_arg,
         declare_autostart_arg,
+        declare_teleop_arg,
         gazebo,
         robot_state_publisher,
         spawn_robot,
@@ -265,5 +278,6 @@ def generate_launch_description():
         waypoint_follower,
         velocity_smoother,
         delayed_nav,
+        teleop,
         rviz,
     ])
