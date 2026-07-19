@@ -9,34 +9,11 @@
   <xacro:property name="wheel_radius" value="0.0325"/>
   <xacro:property name="max_wheel_velocity" value="10.0"/>
 
-  <!-- ==================== Real hardware / mock (sim_mode:=false) ==================== -->
-  <!-- ESP32 is the real low-level controller (PID on motors). This mock hardware
-       interface lets you test the high-level stack on the Pi without Gazebo. -->
-  <xacro:unless value="$(arg sim_mode)">
-    <ros2_control name="RealRobot" type="system">
-      <hardware>
-        <plugin>mock_components/GenericSystem</plugin>
-        <param name="calculate_dynamics">true</param>
-        <param name="disable_commands">false</param>
-      </hardware>
-      <joint name="left_wheel_joint">
-        <command_interface name="velocity">
-          <param name="min">-${max_wheel_velocity}</param>
-          <param name="max">${max_wheel_velocity}</param>
-        </command_interface>
-        <state_interface name="position"/>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="right_wheel_joint">
-        <command_interface name="velocity">
-          <param name="min">-${max_wheel_velocity}</param>
-          <param name="max">${max_wheel_velocity}</param>
-        </command_interface>
-        <state_interface name="position"/>
-        <state_interface name="velocity"/>
-      </joint>
-    </ros2_control>
-  </xacro:unless>
+  <!-- ==================== Real hardware (sim_mode:=false) ==================== -->
+  <!-- No ros2_control on the real robot: the ESP32 (firmware/esp32_low_level_controller)
+       is the hardware interface via micro-ROS directly - it subscribes /cmd_vel and
+       publishes /odom + /imu/data itself, over USB-CDC to the Pi. See
+       diff_robot_bringup/launch/real_robot.launch.py. -->
 
   <!-- ==================== Gazebo simulation (sim_mode:=true) ==================== -->
   <!-- Uses gazebo_ros_diff_drive + gazebo_ros_joint_state_publisher instead of

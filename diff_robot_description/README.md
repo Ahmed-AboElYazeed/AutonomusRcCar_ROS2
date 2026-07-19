@@ -207,12 +207,16 @@ sudo apt install -y \
 
 ## Notes for the Real Hardware Path
 
-When you move from sim to the real robot:
-1. Launch with `sim_mode:=false` — this loads `mock_components/GenericSystem`.
-2. Write a `ros2_control` hardware interface plugin for the ESP32 (it talks
-   `cmd_vel` → PWM over serial/Wi-Fi and reads wheel encoders). Replace the
-   `GenericSystem` plugin line with your custom plugin.
+When you move from sim to the real robot, there is no `ros2_control` involved
+at all — `firmware/esp32_low_level_controller` (Arduino + micro-ROS, native
+USB-CDC to the Pi) already **is** the hardware interface:
+1. Launch with `sim_mode:=false` — this skips the Gazebo plugins in
+   `robot_control.xacro`; there's no ros2_control mock to load either.
+2. The ESP32 subscribes `/cmd_vel` directly and runs its own PID (JGA25-370 +
+   encoders), no PWM bridging code needed on the Pi.
 3. The ultrasonic safety override lives on the ESP32 (low-level), not in the
-   URDF — it overwrites the wheel velocities before generating PWM.
+   URDF — it overwrites the wheel velocities before generating PWM,
+   independent of the Pi/serial link.
 4. The IMU plugin in this URDF is Gazebo-only; on the real robot the ESP32
-   publishes `/sensors/imu/data_raw` directly.
+   publishes `/imu/data` directly (see `diff_robot_bringup/config/ekf_real.yaml`).
+5. See `README_RPI_DEPLOYMENT.md` for the full bring-up (`real_robot.launch.py`).

@@ -97,13 +97,16 @@ end; just match the library/board setup below.
    the library) — the agent side must use 115200 too (see below).
 
 ## Running the micro-ROS agent (on the Pi)
-The Pi side is launched via `rc_car_bringup/launch/micro_ros_agent.launch.py`,
-which wraps:
+The Pi side is started as part of `diff_robot_bringup/launch/real_robot.launch.py`
+(see `README_RPI_DEPLOYMENT.md`), which wraps:
 ```bash
-ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyUSB0 -b 115200
+ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0 -b 115200
 ```
-Once connected, the ESP32 node appears as `rc_car_esp32_node` publishing
-`/imu/data`, `/odom`, `/safety_stop_active` and subscribing to `/cmd_vel`.
+Note: native-USB-CDC boards (this one, per "USB CDC On Boot: Enabled" above)
+usually enumerate as `/dev/ttyACM0`, not `/dev/ttyUSB0` — confirm with
+`ls /dev/tty*` before/after plugging in (see `README_RPI_DEPLOYMENT.md` §4b).
+Once connected, the ESP32 node appears publishing `/imu/data`, `/odom`,
+`/safety_stop_active` and subscribing to `/cmd_vel`.
 
 ## Custom message note
 `rc_car_msgs/UltrasonicArray` exists on the ROS 2 side for future use (e.g. if

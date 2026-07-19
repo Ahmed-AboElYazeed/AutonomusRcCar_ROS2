@@ -1,4 +1,0 @@
-# use_sim_time flag consumed by gazebo_ros2_control / controller_manager.
-controller_manager:
-  ros__parameters:
-    use_sim_time: true

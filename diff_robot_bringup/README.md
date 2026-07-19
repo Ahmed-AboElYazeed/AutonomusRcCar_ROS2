@@ -237,9 +237,8 @@ ros2 launch diff_robot_bringup gazebo.launch.py use_ekf:=true
 ```
 diff_robot_bringup/
 ├── config/
-│   ├── my_controllers.yaml                   # ros2_control: diff_drive + joint_state_broadcaster
-│   ├── gaz_ros2_ctl_use_sim.yaml             # use_sim_time for controller_manager
-│   ├── ekf.yaml                              # robot_localization EKF config
+│   ├── ekf.yaml                              # robot_localization EKF (sim: Gazebo topics)
+│   ├── ekf_real.yaml                         # robot_localization EKF (real: ESP32 topics)
 │   ├── slam_toolbox_params.yaml              # SLAM toolbox (mapping mode)
 │   ├── slam_toolbox_localization_params.yaml # SLAM toolbox (localization mode)
 │   ├── nav2_params.yaml                      # Nav2 (saved-map mode, static_layer + AMCL)
@@ -248,7 +247,10 @@ diff_robot_bringup/
 │   ├── rsp.launch.py          # URDF/RViz check (no sim)
 │   ├── gazebo.launch.py       # Gazebo + robot + RViz + teleop
 │   ├── slam.launch.py         # Gazebo + robot + SLAM + RViz + teleop
-│   └── nav2.launch.py         # Gazebo + robot + SLAM or AMCL + Nav stack + RViz
+│   ├── nav2.launch.py         # Gazebo + robot + SLAM or AMCL + Nav stack + RViz
+│   ├── real_robot.launch.py   # Real robot: robot_state_publisher + RPLidar + micro-ROS agent + EKF
+│   ├── slam_real.launch.py    # Real robot: SLAM toolbox (run alongside real_robot.launch.py)
+│   └── nav2_real.launch.py    # Real robot: SLAM or AMCL + Nav stack (run alongside real_robot.launch.py)
 ├── rviz/
 │   ├── diff_robot.rviz        # Basic: RobotModel, TF, LaserScan, Odometry
 │   └── slam.rviz              # SLAM/Nav2: +Map, fixed frame=odom
@@ -258,6 +260,10 @@ diff_robot_bringup/
 ├── package.xml
 └── CMakeLists.txt
 ```
+
+There is no `ros2_control` config in this package — the real robot's hardware
+interface is `firmware/esp32_low_level_controller` (ESP32 + micro-ROS, see
+`README_RPI_DEPLOYMENT.md`), not `ros2_control`/`controller_manager`.
 
 ---
 

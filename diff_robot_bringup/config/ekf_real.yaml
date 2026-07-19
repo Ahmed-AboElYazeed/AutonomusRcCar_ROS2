@@ -1,0 +1,72 @@
+# EKF (robot_localization) configuration - REAL HARDWARE variant.
+# Fuses wheel odometry (ESP32 firmware/esp32_low_level_controller -> /odom)
+# + IMU (same ESP32, -> /imu/data). Produces odom -> base_footprint.
+#
+# IMPORTANT: the top-level key MUST match the node name in
+#            real_robot.launch.py (name='ekf_localization') or no parameters
+#            will be loaded.
+#
+# IMPORTANT: unlike gazebo.launch.py (where gazebo_ros_diff_drive publishes
+#            odom->base_footprint TF directly and use_ekf defaults to false),
+#            the ESP32 firmware never broadcasts a tf2 transform - it only
+#            publishes the /odom message. This EKF node is therefore the ONLY
+#            source of odom->base_footprint TF on real hardware. Do not
+#            disable it (real_robot.launch.py defaults use_ekf to true).
+
+ekf_localization:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # --- Odometry (wheel, from the ESP32) ---
+    odom0: /odom
+    odom0_config: [false, false, false,   # x, y, z  (position)
+                   false, false, true,    # roll, pitch, yaw  (use yaw from odom)
+                   true,  true,  false,   # vx, vy, vz  (linear velocity)
+                   false, false, true,    # vroll, vpitch, vyaw (angular velocity)
+                   false, false, false]   # ax, ay, az
+    odom0_queue_size: 10
+    odom0_differential: false
+    odom0_relative: false
+
+    # --- IMU (from the ESP32's onboard MPU6050) ---
+    # Note: firmware/esp32_low_level_controller publishes to /imu/data with no
+    #       orientation estimate (orientation_covariance[0] = -1 per REP-145),
+    #       same as the Gazebo IMU plugin - the false/false/false below on
+    #       roll/pitch/yaw is correct for both.
+    imu0: /imu/data
+    imu0_config: [false, false, false,    # x, y, z
+                  false, false, false,    # roll, pitch, yaw  (raw IMU has no orientation)
+                  false, false, false,    # vx, vy, vz
+                  false, false, true,     # vroll, vpitch, vyaw (angular velocity -> yaw rate)
+                  true,  true,  true]     # ax, ay, az (linear acceleration)
+    imu0_queue_size: 10
+    imu0_differential: false
+    imu0_relative: false
+    imu0_remove_gravitational_acceleration: true
+
+    # Process noise covariance (15x15, flattened row-major).
+    # IMPORTANT: all entries must be floats (0.0, not 0) or YAML rejects the
+    # mixed integer/float sequence.
+    process_noise_covariance: [0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.015]
