@@ -2,10 +2,13 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <!-- ==================== Robot physical constants ==================== -->
-  <!-- Verified against the URDF joint geometry:
-       wheel_separation = 0.10579 - (-0.10581) = 0.2116 m
-       wheel_radius     = JGA25-370 wheel = 0.0325 m -->
-  <xacro:property name="wheel_separation" value="0.2116"/>
+  <!-- wheel_separation = 0.182 m, physically measured (center-to-center of the
+       driven wheels) on the real robot - confirmed correct, overriding the
+       SolidWorks-derived 0.2116 m this used to say (the CAD joint origins in
+       solidworks_gen.xacro don't match the built chassis; only the Gazebo
+       kinematics constant is corrected here, see note below).
+       wheel_radius = JGA25-370 wheel = 0.0325 m -->
+  <xacro:property name="wheel_separation" value="0.182"/>
   <xacro:property name="wheel_radius" value="0.0325"/>
   <xacro:property name="max_wheel_velocity" value="10.0"/>
 

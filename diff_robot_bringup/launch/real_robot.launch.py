@@ -2,9 +2,8 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, ExecuteProcess
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterValue
@@ -13,7 +12,6 @@ from launch_ros.descriptions import ParameterValue
 def generate_launch_description():
     desc_share = get_package_share_directory('diff_robot_description')
     bringup_share = get_package_share_directory('diff_robot_bringup')
-    rplidar_share = get_package_share_directory('rplidar_ros')
 
     default_model = os.path.join(desc_share, 'urdf', 'robot.xacro')
     default_rviz = os.path.join(bringup_share, 'rviz', 'diff_robot.rviz')
@@ -53,14 +51,26 @@ def generate_launch_description():
         parameters=[robot_description])
 
     # --- 2. RPLidar A2M8 (direct GPIO UART, no USB adapter) ---
-    rplidar = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(rplidar_share, 'launch', 'rplidar.launch.py')),
-        launch_arguments={
+    # Launched directly (not via rplidar_ros's IncludeLaunchDescription) since
+    # that vendored launch file's frame_id override wasn't taking effect on
+    # this Jazzy package build - scans kept publishing with frame_id="laser",
+    # which doesn't exist anywhere in this robot's TF tree (only "lidar_link"
+    # does), causing every /scan message to be silently dropped downstream
+    # (RViz's tf2 message filter waits forever for a "laser" transform that
+    # will never come, fills its queue, and drops 100% of messages). Setting
+    # the parameter directly here removes that ambiguity entirely.
+    rplidar = Node(
+        package='rplidar_ros',
+        executable='rplidar_composition',
+        name='rplidar_composition',
+        output='screen',
+        parameters=[{
             'serial_port': LaunchConfiguration('lidar_serial_port'),
-            'serial_baudrate': '115200',
+            'serial_baudrate': 115200,
             'frame_id': 'lidar_link',
-        }.items())
+            'angle_compensate': True,
+            'scan_mode': 'Standard',
+        }])
 
     # --- 3. micro-ROS agent (ESP32 link: firmware/esp32_low_level_controller) ---
     micro_ros_agent = ExecuteProcess(
