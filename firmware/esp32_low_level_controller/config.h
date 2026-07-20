@@ -8,13 +8,13 @@
 
 // ---------------- Motor driver pins (e.g. TB6612FNG / BTS7960) ----------------
 // Left motor
-#define MOTOR_L_PWM_PIN     15
-#define MOTOR_L_IN1_PIN     16
-#define MOTOR_L_IN2_PIN     17
+#define MOTOR_L_PWM_PIN     12
+#define MOTOR_L_IN1_PIN     13
+#define MOTOR_L_IN2_PIN     14
 // Right motor
-#define MOTOR_R_PWM_PIN     12
-#define MOTOR_R_IN1_PIN     13
-#define MOTOR_R_IN2_PIN     14
+#define MOTOR_R_PWM_PIN     15
+#define MOTOR_R_IN1_PIN     16
+#define MOTOR_R_IN2_PIN     17
 
 #define PWM_FREQ_HZ         20000
 #define PWM_RESOLUTION_BITS 10
@@ -73,8 +73,8 @@
 #define CMD_VEL_TIMEOUT_MS       500  // stop motors if no cmd_vel received in time
 
 // ---------------- PID gains (starting point, tune on hardware) ----------------
-#define PID_KP  6.0f
-#define PID_KI  0.8f
+#define PID_KP  2.0f
+#define PID_KI  3.0f
 #define PID_KD  0.0f
 #define PID_OUTPUT_MIN  -1.0f   // normalized motor effort
 #define PID_OUTPUT_MAX   1.0f

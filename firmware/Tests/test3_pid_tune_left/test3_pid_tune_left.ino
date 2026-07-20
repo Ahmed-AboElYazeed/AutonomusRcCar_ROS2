@@ -33,8 +33,8 @@
 //        ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0 -b 115200
 //   4. Publish a straight-line command (angular.z=0 isolates this
 //      wheel from turning-induced target changes):
-//        ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
-//          "{linear: {x: 0.2, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}" -r 10
+    //        ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
+    //          "{linear: {x: 0.2, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}" -r 10
 //   5. Watch /tune/left_target_rad_s, /tune/left_measured_rad_s,
 //      /tune/left_error_rad_s, /tune/left_pwm - e.g.:
 //        ros2 run rqt_plot rqt_plot /tune/left_target_rad_s/data /tune/left_measured_rad_s/data
